@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Italian Apartment — 2D Floor Plan & 3D Architectural Model</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f5f7;
+      color: #18181b;
+      margin: 0;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    /* Custom subtle range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #e4e4e7;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #18181b;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      text-align: center;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(4px);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,0,0,0.08);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      white-space: nowrap;
+      transition: opacity 0.2s ease;
+    }
+    /* Custom scrollbar for sidebar */
+    .thin-scroll::-webkit-scrollbar { width: 4px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-[#f4f5f7] select-none">
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Title Badge -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+      <div class="w-8 h-8 rounded-xl bg-zinc-900 text-white flex items-center justify-center shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V20a1 1 0 001 1h12a1 1 0 001-1V9.5M9 21v-6h6v6"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold tracking-tight text-zinc-900 leading-tight">Appartamento — Rif. 5690</h1>
+        <p class="text-[11px] text-zinc-500 leading-tight">Interactive 2D Blueprint &amp; 3D Architectural Model</p>
+      </div>
+    </div>
+
+    <!-- View Mode Switcher -->
+    <div class="glass-panel rounded-2xl p-1 flex items-center gap-1 pointer-events-auto">
+      <button id="btn-mode-3d" onclick="setViewMode('3d')" class="view-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all bg-zinc-900 text-white shadow-sm">
+        3D Model
+      </button>
+      <button id="btn-mode-2d" onclick="setViewMode('2d')" class="view-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100">
+        2D Floor Plan
+      </button>
+      <button id="btn-mode-split" onclick="setViewMode('split')" class="view-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100">
+        Split View
+      </button>
+    </div>
+
+    <!-- Toggle Sidebar Button (mobile & desktop) -->
+    <button onclick="toggleSidebar()" class="glass-panel rounded-2xl px-3.5 py-2.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 flex items-center gap-2 pointer-events-auto transition-all">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+      </svg>
+      <span class="hidden sm:inline">Controls</span>
+    </button>
+  </header>
+
+  <!-- Main Workspace Area -->
+  <main class="relative flex-1 w-full h-full flex overflow-hidden">
+    <!-- 2D Floor Plan Container -->
+    <div id="container-2d" class="relative h-full bg-[#f8f9fa] border-r border-zinc-200/80 hidden transition-all duration-300">
+      <canvas id="canvas-2d" class="w-full h-full block cursor-pointer"></canvas>
+      <!-- Total Area Badge on 2D View -->
+      <div class="absolute bottom-4 left-4 glass-panel rounded-xl px-3.5 py-2 text-[11px] pointer-events-none">
+        <div class="font-semibold text-zinc-800">Internal Area: <span id="total-area-label">--</span> m²</div>
+        <div class="text-zinc-500">Click any room to inspect dimensions</div>
+      </div>
+    </div>
+
+    <!-- 3D Model Container -->
+    <div id="container-3d" class="relative flex-1 h-full overflow-hidden">
+      <div id="three-mount" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+      <!-- Container for floating 3D HTML labels -->
+      <div id="labels-3d" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+      <!-- Camera hint -->
+      <div class="absolute bottom-4 left-4 glass-panel rounded-xl px-3 py-1.5 text-[11px] text-zinc-500 pointer-events-none hidden sm:flex items-center gap-2">
+        <span>Drag: Orbit</span>
+        <span class="text-zinc-300">•</span>
+        <span>Right-drag: Pan</span>
+        <span class="text-zinc-300">•</span>
+        <span>Scroll: Zoom</span>
+        <span class="text-zinc-300">•</span>
+        <span>Click Room: Inspect</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Floating Controls Sidebar -->
+  <aside id="sidebar" class="fixed top-20 right-3 bottom-4 w-72 max-w-[calc(100vw-24px)] z-30 flex flex-col gap-3 pointer-events-none transition-transform duration-300 ease-out">
+    <!-- Controls Card -->
+    <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4 overflow-y-auto thin-scroll pointer-events-auto">
+      <div class="flex items-center justify-between border-b border-zinc-200/70 pb-2.5">
+        <span class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Model Controls</span>
+        <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">Metric (m)</span>
+      </div>
+
+      <!-- Wall Height Slider -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium text-zinc-700">Wall Height</span>
+          <span id="wall-height-val" class="font-semibold text-zinc-900 tabular-nums">2.80 m</span>
+        </div>
+        <input type="range" id="wall-height-slider" min="2.4" max="3.5" step="0.05" value="2.8" oninput="updateWallHeight(this.value)">
+      </div>
+
+      <!-- Toggles Grid -->
+      <div class="space-y-2.5 pt-1">
+        <!-- Cutaway Toggle -->
+        <label class="flex items-center justify-between cursor-pointer group">
+          <span class="text-xs font-medium text-zinc-700 group-hover:text-zinc-900">Cutaway Walls (1.1m)</span>
+          <input type="checkbox" id="toggle-cutaway" onchange="toggleCutaway(this.checked)" class="sr-only peer">
+          <div class="w-9 h-5 bg-zinc-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-zinc-900 shadow-inner"></div>
+        </label>
+
+        <!-- Roof / Ceiling Toggle -->
+        <label class="flex items-center justify-between cursor-pointer group">
+          <span class="text-xs font-medium text-zinc-700 group-hover:text-zinc-900">Show Ceiling / Roof</span>
+          <input type="checkbox" id="toggle-roof" onchange="toggleRoof(this.checked)" class="sr-only peer">
+          <div class="w-9 h-5 bg-zinc-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-zinc-900 shadow-inner"></div>
+        </label>
+
+        <!-- Labels Toggle -->
+        <label class="flex items-center justify-between cursor-pointer group">
+          <span class="text-xs font-medium text-zinc-700 group-hover:text-zinc-900">Room Labels &amp; Dimensions</span>
+          <input type="checkbox" id="toggle-labels" checked onchange="toggleLabels(this.checked)" class="sr-only peer">
+          <div class="w-9 h-5 bg-zinc-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-zinc-900 shadow-inner"></div>
+        </label>
+
+        <!-- Material Mode Toggle -->
+        <div class="pt-1">
+          <span class="block text-xs font-medium text-zinc-700 mb-1.5">Floor &amp; Wall Style</span>
+          <div class="grid grid-cols-2 gap-1 p-1 bg-zinc-100 rounded-xl">
+            <button id="btn-mat-color" onclick="setMaterialMode('color')" class="py-1.5 text-[11px] font-medium rounded-lg bg-white text-zinc-900 shadow-sm transition-all">Color-Coded</button>
+            <button id="btn-mat-real" onclick="setMaterialMode('realistic')" class="py-1.5 text-[11px] font-medium rounded-lg text-zinc-600 hover:text-zinc-900 transition-all">Realistic</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Camera Preset Buttons -->
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200/70">
+        <button onclick="resetCamera()" class="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Reset View
+        </button>
+        <button onclick="topDownCamera()" class="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          Top-Down
+        </button>
+      </div>
+    </div>
+
+    <!-- Room Inspector Card -->
+    <div id="inspector-card" class="glass-panel rounded-2xl p-4 pointer-events-auto transition-all">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Room Inspector</span>
+        <span id="inspector-badge" class="w-3 h-3 rounded-full border border-black/10 bg-zinc-300"></span>
+      </div>
+      <div id="inspector-content">
+        <p class="text-xs text-zinc-500 leading-relaxed">Click any room in the <strong>2D Floor Plan</strong> or <strong>3D Model</strong> to highlight it and inspect its exact dimensions and surface area.</p>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /*************************************************************************
+     * 1. EXACT ARCHITECTURAL DATA & COORDINATE SYSTEM
+     * Coordinate system (meters):
+     *   X axis: West (left, 0) -> East (right, ~10.24m)
+     *   Z axis: North (top, 0) -> South (bottom, ~7.99m)
+     * In 2D canvas, X goes right, Y (representing Z) goes down.
+     * Exact alignment follows the provided floor plan (image_3c1491.png).
+     *************************************************************************/
+
+    const WALL_EXT = 0.25; // Exterior wall thickness (m)
+    const WALL_INT = 0.15; // Interior wall thickness (m)
+
+    // Room definitions with exact dimensions requested
+    // Layout alignment:
+    //   Corridoio/Disimpegno runs horizontally across the middle:
+    //     starts at x = 2.75 (after Ingresso), length 6.56 (wait, aligns nicely across Bedroom, Living Room edge, and Cucina)
+    //   Let's position every room cleanly so walls abut seamlessly:
+    const ROOMS = [
+      {
+        id: 'studio',
+        name: 'Studio',
+        subtitle: 'Living Room',
+        color2d: '#d97d48',
+        colorFloorReal: '#c8a982', // warm parquet
+        floorType: 'wood',
+        x: 0.00, z: 3.31,
+        w: 3.49, d: 4.68,
+        area: +(3.49 * 4.68).toFixed(2),
+        dimText: '3.49 × 4.68 m',
+        notes: 'Bottom-left (South-West). Includes angled exterior Balcone.'
+      },
+      {
+        id: 'bedroom',
+        name: 'Bedroom',
+        subtitle: 'Bedroom 1',
+        color2d: '#4fa856',
+        colorFloorReal: '#bfa07a', // oak parquet
+        floorType: 'wood',
+        x: 3.49, z: 3.31,
+        w: 3.30, d: 4.44,
+        area: +(3.30 * 4.44).toFixed(2),
+        dimText: '3.30 × 4.44 m',
+        notes: 'Bottom-middle bedroom with exterior South window.'
+      },
+      {
+        id: 'living_room',
+        name: 'Living Room',
+        subtitle: 'Master Bedroom',
+        color2d: '#459e4c',
+        colorFloorReal: '#b5946d', // oak parquet
+        floorType: 'wood',
+        x: 6.79, z: 3.31,
+        w: 3.45, d: 4.65,
+        area: +(3.45 * 4.65).toFixed(2),
+        dimText: '3.45 × 4.65 m',
+        notes: 'Bottom-right bedroom with South & East windows.'
+      },
+      {
+        id: 'corridoio',
+        name: 'Disimpegno',
+        subtitle: 'Corridoio / Hallway',
+        color2d: '#e0c14a',
+        colorFloorReal: '#d9cfc1', // light stone tile
+        floorType: 'wood',
+        x: 2.75, z: 2.11,
+        w: 5.56, d: 1.20, // visually bridges Ingresso to Cucina
+        area: +(6.56 * 1.20).toFixed(2),
+        dimText: '6.56 × 1.20 m',
+        notes: 'Central hallway connecting all rooms.'
+      },
+      {
+        id: 'entrance',
+        name: 'Ingresso',
+        subtitle: 'Entrance',
+        color2d: '#d97d48',
+        colorFloorReal: '#c8a982', // warm parquet
+        floorType: 'wood',
+        x: 1.39, z: 1.79,
+        w: 2.75, d: 1.52,
+        area: +(2.75 * 1.52).toFixed(2),
+        dimText: '2.75 × 1.52 m',
+        notes: 'Entrance hall from Parti Comuni into Corridoio & Studio.'
+      },
+      {
+        id: 'ripostiglio',
+        name: 'Ripostiglio',
+        subtitle: 'RIP. Storage',
+        color2d: '#c7b2ab',
+        colorFloorReal: '#d1cbc5', // neutral ceramic
+        floorType: 'tile',
+        x: 3.34, z: 0.00,
+        w: 1.00, d: 2.11,
+        area: +(1.00 * 2.11).toFixed(2),
+        dimText: '1.00 × 2.11 m',
+        notes: 'Storage closet north of the Corridoio.'
+      },
+      {
+        id: 'bagno',
+        name: 'Bagno',
+        subtitle: 'Bathroom',
+        color2d: '#2f96a8',
+        colorFloorReal: '#cfd8dc', // light blue-grey ceramic tile
+        floorType: 'tile',
+        x: 3.75, z: 0.41,
+        w: 2.11, d: 1.70,
+        area: +(2.11 * 1.70).toFixed(2),
+        dimText: '2.11 × 1.70 m',
+        notes: 'Bathroom with exterior North window.'
+      },
+      {
+        id: 'cucina',
+        name: 'Cucina',
+        subtitle: 'Kitchen (incl. 0.67m alcove)',
+        color2d: '#c8d64c',
+        colorFloorReal: '#e2dfd7', // cream kitchen tile
+        floorType: 'tile',
+        x: 5.86, z: 0.00,
+        w: 3.01, d: 2.14,
+        // Also includes the 0.67m recessed alcove connection down to z=3.31 on the East side
+        alcove: { x: 8.20, z: 2.14, w: 0.67, d: 1.17 },
+        area: +(3.01 * 2.14).toFixed(2),
+        dimText: '3.01 × 2.14 m',
+        notes: 'Includes 0.67m recessed alcove ("spazio dentro il muretto"), North balcony door, and East window.'
+      }
+    ];
+
+    // Balconies (polygons in X,Z coordinates)
+    const BALCONIES = [
+      {
+        id: 'balcone_studio',
+        name: 'Balcone Studio',
+        points: [
+          { x: 0.00, z: 7.99 },
+          { x: 3.49, z: 7.99 },
+          { x: 2.90, z: 9.15 },
+          { x: 0.00, z: 9.15 }
+        ]
+      },
+      {
+        id: 'balcone_cucina',
+        name: 'Balcone Cucina',
+        points: [
+          { x: 6.45, z: 0.00 },
+          { x: 8.87, z: 0.00 },
+          { x: 8.87, z: -1.15 },
+          { x: 6.45, z: -1.15 }
+        ]
+      }
+    ];
+
+    // Wall segments with openings (doors & windows)
+    // Each wall goes from (x1,z1) to (x2,z2) with thickness `t` and optional `openings`:
+    //   opening: { type: 'door' | 'window', at: offsetFromStart (m), width: (m), sill: (m), height: (m) }
+    const WALLS = [
+      // --- EXTERIOR NORTH WALLS ---
+      { x1: 0.00, z1: 1.79, x2: 2.75, z2: 1.79, t: WALL_EXT, ext: true, openings: [
+        { type: 'door', at: 0.90, width: 0.90, sill: 0, height: 2.15 } // Front entrance door
+      ]},
+      { x1: 2.75, z1: 0.00, x2: 3.75, z2: 0.00, t: WALL_EXT, ext: true, openings: [] }, // Ripostiglio N
+      { x1: 3.75, z1: 0.41, x2: 5.86, z2: 0.41, t: WALL_EXT, ext: true, openings: [
+        { type: 'window', at: 0.55, width: 1.00, sill: 1.05, height: 1.15 } // Bagno window
+      ]},
+      { x1: 5.86, z1: 0.00, x2: 8.87, z2: 0.00, t: WALL_EXT, ext: true, openings: [
+        { type: 'door', at: 1.05, width: 0.90, sill: 0, height: 2.15 } // Cucina balcony door
+      ]},
+
+      // --- EXTERIOR EAST WALLS ---
+      { x1: 8.87, z1: 0.00, x2: 8.87, z2: 3.31, t: WALL_EXT, ext: true, openings: [
+        { type: 'window', at: 0.60, width: 1.10, sill: 0.95, height: 1.25 } // Cucina E window
+      ]},
+      { x1: 8.87, z1: 3.31, x2: 10.24, z2: 3.31, t: WALL_EXT, ext: true, openings: [] }, // step to Living Room
+      { x1: 10.24, z1: 3.31, x2: 10.24, z2: 7.96, t: WALL_EXT, ext: true, openings: [
+        { type: 'window', at: 1.60, width: 1.30, sill: 0.90, height: 1.35 } // Living Room E window
+      ]},
+
+      // --- EXTERIOR SOUTH WALLS ---
+      { x1: 0.00, z1: 7.99, x2: 3.49, z2: 7.99, t: WALL_EXT, ext: true, openings: [
+        { type: 'door', at: 1.15, width: 1.20, sill: 0, height: 2.15 } // Studio balcony door
+      ]},
+      { x1: 3.49, z1: 7.75, x2: 6.79, z2: 7.75, t: WALL_EXT, ext: true, openings: [
+        { type: 'window', at: 1.00, width: 1.30, sill: 0.90, height: 1.35 } // Bedroom S window
+      ]},
+      { x1: 6.79, z1: 7.96, x2: 10.24, z2: 7.96, t: WALL_EXT, ext: true, openings: [
+        { type: 'window', at: 1.05, width: 1.35, sill: 0.90, height: 1.35 } // Living Room S window
+      ]},
+
+      // --- EXTERIOR WEST WALLS ---
+      { x1: 0.00, z1: 1.79, x2: 0.00, z2: 7.99, t: WALL_EXT, ext: true, openings: [] },
+      { x1: 2.75, z1: 0.00, x2: 2.75, z2: 1.79, t: WALL_EXT, ext: true, openings: [] },
+      { x1: 3.75, z1: 0.00, x2: 3.75, z2: 0.41, t: WALL_EXT, ext: true, openings: [] },
+      { x1: 5.86, z1: 0.00, x2: 5.86, z2: 0.41, t: WALL_EXT, ext: true, openings: [] },
+
+      // --- INTERIOR PARTITION WALLS ---
+      // Studio / Ingresso & Corridoio North wall
+      { x1: 0.00, z1: 3.31, x2: 3.49, z2: 3.31, t: WALL_INT, ext: false, openings: [
+        { type: 'door', at: 1.65, width: 0.90, sill: 0, height: 2.10 } // Door Ingresso -> Studio
+      ]},
+      // Bedroom North wall (along Corridoio)
+      { x1: 3.49, z1: 3.31, x2: 6.79, z2: 3.31, t: WALL_INT, ext: false, openings: [
+        { type: 'door', at: 0.40, width: 0.85, sill: 0, height: 2.10 } // Door Corridoio -> Bedroom
+      ]},
+      // Living Room North wall (along Corridoio)
+      { x1: 6.79, z1: 3.31, x2: 8.87, z2: 3.31, t: WALL_INT, ext: false, openings: [
+        { type: 'door', at: 0.35, width: 0.85, sill: 0, height: 2.10 } // Door Corridoio -> Living Room
+      ]},
+      // Between Studio & Bedroom
+      { x1: 3.49, z1: 3.31, x2: 3.49, z2: 7.99, t: WALL_INT, ext: false, openings: [] },
+      // Between Bedroom & Living Room
+      { x1: 6.79, z1: 3.31, x2: 6.79, z2: 7.96, t: WALL_INT, ext: false, openings: [] },
+      // North wall of Corridoio (Ripostiglio, Bagno)
+      { x1: 2.75, z1: 2.11, x2: 5.86, z2: 2.11, t: WALL_INT, ext: false, openings: [
+        { type: 'door', at: 0.15, width: 0.70, sill: 0, height: 2.10 }, // Door to Ripostiglio
+        { type: 'door', at: 1.65, width: 0.80, sill: 0, height: 2.10 }  // Door to Bagno
+      ]},
+      // Between Ripostiglio & Bagno
+      { x1: 3.75, z1: 0.41, x2: 3.75, z2: 2.11, t: WALL_INT, ext: false, openings: [] },
+      // Between Bagno & Cucina
+      { x1: 5.86, z1: 0.41, x2: 5.86, z2: 2.14, t: WALL_INT, ext: false, openings: [] },
+      // Corridoio -> Cucina opening (with 0.67m alcove divider wall)
+      { x1: 5.86, z1: 2.14, x2: 8.20, z2: 2.14, t: WALL_INT, ext: false, openings: [
+        { type: 'door', at: 0.65, width: 0.90, sill: 0, height: 2.10 } // Open passage to Cucina
+      ]}
+    ];
+
+    // Calculate total internal area
+    const totalArea = ROOMS.reduce((acc, r) => acc + r.area, 0);
+    document.getElementById('total-area-label').textContent = totalArea.toFixed(2);
+
+    /*************************************************************************
+     * 2. APPLICATION STATE
+     *************************************************************************/
+    const state = {
+      viewMode: '3d',          // '3d' | '2d' | 'split'
+      wallHeight: 2.8,         // 2.4 - 3.5 m
+      cutaway: false,          // true = 1.1m cutaway height
+      showRoof: false,         // show/hide translucent ceiling slab
+      showLabels: true,        // show/hide labels in 2D & 3D
+      materialMode: 'color',   // 'color' | 'realistic'
+      selectedRoomId: null,    // id of currently highlighted room
+      sidebarOpen: true
+    };
+
+    /*************************************************************************
+     * 3. THREE.JS 3D SCENE SETUP
+     *************************************************************************/
+    const mount3D = document.getElementById('three-mount');
+    const labels3DContainer = document.getElementById('labels-3d');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#eef0f3');
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    mount3D.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 4;
+    controls.maxDistance = 35;
+
+    // House center offset to center the model at world origin (0,0,0)
+    const CENTER_X = 5.12;
+    const CENTER_Z = 4.00;
+    const houseGroup = new THREE.Group();
+    houseGroup.position.set(-CENTER_X, 0, -CENTER_Z);
+    scene.add(houseGroup);
+
+    // Subtle architectural ground grid
+    const gridHelper = new THREE.GridHelper(32, 32, '#cfd5dc', '#e2e6eb');
+    gridHelper.position.y = -0.04;
+    scene.add(gridHelper);
+
+    // Lighting (soft studio architectural lighting)
+    const ambientLight = new THREE.AmbientLight('#ffffff', 0.65);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#d8dce2', 0.4);
+    hemiLight.position.set(0, 20, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fffbf2', 0.85);
+    dirLight.position.set(14, 22, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 50;
+    const d = 14;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // Groups inside houseGroup
+    const floorMeshes = {};    // id -> THREE.Mesh
+    const labelElements = {};  // id -> HTMLDivElement
+    const wallsGroup = new THREE.Group();
+    const roofGroup = new THREE.Group();
+    const balconiesGroup = new THREE.Group();
+    houseGroup.add(wallsGroup);
+    houseGroup.add(roofGroup);
+    houseGroup.add(balconiesGroup);
+
+    // Helper: generate procedural canvas texture for realistic wood/tile floors
+    function createFloorTexture(type, baseHex) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      if (type === 'wood') {
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        ctx.lineWidth = 1.5;
+        for (let y = 0; y < 256; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+          const offset = (y / 32) % 2 === 0 ? 0 : 64;
+          for (let x = offset; x < 256; x += 128) {
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+          }
+        }
+      } else {
+        ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 256; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    // Build Rooms (Floors + Labels)
+    const clickableFloors = [];
+    ROOMS.forEach(room => {
+      const geo = new THREE.BoxGeometry(room.w, 0.08, room.d);
+      const mat = new THREE.MeshStandardMaterial({
+        color: room.color2d,
+        roughness: 0.72,
+        metalness: 0.04
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(room.x + room.w / 2, -0.04, room.z + room.d / 2);
+      mesh.receiveShadow = true;
+      mesh.userData = { roomId: room.id };
+      houseGroup.add(mesh);
+      floorMeshes[room.id] = mesh;
+      clickableFloors.push(mesh);
+
+      // If Cucina has the 0.67m alcove, add floor mesh for it too
+      if (room.alcove) {
+        const aGeo = new THREE.BoxGeometry(room.alcove.w, 0.08, room.alcove.d);
+        const aMesh = new THREE.Mesh(aGeo, mat);
+        aMesh.position.set(room.alcove.x + room.alcove.w / 2, -0.04, room.alcove.z + room.alcove.d / 2);
+        aMesh.receiveShadow = true;
+        aMesh.userData = { roomId: room.id };
+        houseGroup.add(aMesh);
+        clickableFloors.push(aMesh);
+      }
+
+      // Create 3D floating label
+      const div = document.createElement('div');
+      div.className = 'label-3d';
+      div.innerHTML = `<div class="text-[11px] font-semibold text-zinc-900 leading-tight">${room.name}</div>
+                       <div class="text-[9px] text-zinc-500 leading-tight">${room.dimText} • ${room.area} m²</div>`;
+      labels3DContainer.appendChild(div);
+      labelElements[room.id] = div;
+    });
+
+    // Build Balconies with Railings
+    function buildBalconies() {
+      balconiesGroup.clear();
+      const slabMat = new THREE.MeshStandardMaterial({ color: '#d6d9dc', roughness: 0.85 });
+      const railMat = new THREE.MeshStandardMaterial({ color: '#3f3f46', roughness: 0.4, metalness: 0.6 });
+
+      BALCONIES.forEach(bal => {
+        const shape = new THREE.Shape();
+        bal.points.forEach((p, idx) => {
+          if (idx === 0) shape.moveTo(p.x, -p.z);
+          else shape.lineTo(p.x, -p.z);
+        });
+        shape.closePath();
+
+        const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false });
+        const slab = new THREE.Mesh(extrude, slabMat);
+        slab.rotation.x = -Math.PI / 2;
+        slab.position.y = -0.14;
+        slab.receiveShadow = true;
+        slab.castShadow = true;
+        balconiesGroup.add(slab);
+
+        // Railings along outer edges
+        const railH = 1.0;
+        for (let i = 0; i < bal.points.length; i++) {
+          const p1 = bal.points[i];
+          const p2 = bal.points[(i + 1) % bal.points.length];
+          // Skip interior edge touching the building
+          if (i === 0) continue;
+          const dx = p2.x - p1.x;
+          const dz = p2.z - p1.z;
+          const len = Math.hypot(dx, dz);
+          const ang = Math.atan2(dz, dx);
+
+          const topRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.045), railMat);
+          topRail.position.set((p1.x + p2.x) / 2, railH, (p1.z + p2.z) / 2);
+          topRail.rotation.y = -ang;
+          topRail.castShadow = true;
+          balconiesGroup.add(topRail);
+
+          // Vertical posts
+          const numPosts = Math.max(2, Math.round(len / 0.5));
+          for (let k = 0; k <= numPosts; k++) {
+            const t = k / numPosts;
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.025, railH, 0.025), railMat);
+            post.position.set(p1.x + dx * t, railH / 2, p1.z + dz * t);
+            balconiesGroup.add(post);
+          }
+        }
+      });
+    }
+    buildBalconies();
+
+    // Build Walls with Door & Window Openings
+    function buildWalls() {
+      wallsGroup.clear();
+      const effectiveHeight = state.cutaway ? 1.1 : state.wallHeight;
+      const wallColor = state.materialMode === 'realistic' ? '#faf9f6' : '#ffffff';
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: wallColor,
+        roughness: 0.85,
+        metalness: 0.02
+      });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: '#a8d5e5',
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.1,
+        metalness: 0.1
+      });
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#52525b', roughness: 0.5 });
+
+      WALLS.forEach(w => {
+        const dx = w.x2 - w.x1;
+        const dz = w.z2 - w.z1;
+        const length = Math.hypot(dx, dz);
+        const angle = Math.atan2(dz, dx);
+
+        const segGroup = new THREE.Group();
+        segGroup.position.set(w.x1, 0, w.z1);
+        segGroup.rotation.y = -angle;
+
+        // Sort openings along the wall
+        const ops = [...(w.openings || [])].sort((a, b) => a.at - b.at);
+        let cursor = 0;
+
+        ops.forEach(op => {
+          // Solid wall before opening
+          if (op.at > cursor + 0.01) {
+            const segLen = op.at - cursor;
+            const solid = new THREE.Mesh(new THREE.BoxGeometry(segLen, effectiveHeight, w.t), wallMat);
+            solid.position.set(cursor + segLen / 2, effectiveHeight / 2, 0);
+            solid.castShadow = true;
+            solid.receiveShadow = true;
+            segGroup.add(solid);
+          }
+
+          // Sill below window
+          if (op.type === 'window' && op.sill > 0) {
+            const sillH = Math.min(op.sill, effectiveHeight);
+            const sillMesh = new THREE.Mesh(new THREE.BoxGeometry(op.width, sillH, w.t), wallMat);
+            sillMesh.position.set(op.at + op.width / 2, sillH / 2, 0);
+            sillMesh.castShadow = true;
+            sillMesh.receiveShadow = true;
+            segGroup.add(sillMesh);
+          }
+
+          // Header above door/window (only if wall is taller than opening top)
+          const opTop = op.sill + op.height;
+          if (effectiveHeight > opTop) {
+            const headH = effectiveHeight - opTop;
+            const headMesh = new THREE.Mesh(new THREE.BoxGeometry(op.width, headH, w.t), wallMat);
+            headMesh.position.set(op.at + op.width / 2, opTop + headH / 2, 0);
+            headMesh.castShadow = true;
+            headMesh.receiveShadow = true;
+            segGroup.add(headMesh);
+          }
+
+          // Glass pane & frame for windows
+          if (op.type === 'window' && effectiveHeight > op.sill + 0.05) {
+            const glassH = Math.min(op.height, effectiveHeight - op.sill);
+            const glass = new THREE.Mesh(new THREE.BoxGeometry(op.width - 0.06, glassH - 0.04, 0.025), glassMat);
+            glass.position.set(op.at + op.width / 2, op.sill + glassH / 2, 0);
+            segGroup.add(glass);
+
+            const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.04, glassH, 0.05), frameMat);
+            mullion.position.set(op.at + op.width / 2, op.sill + glassH / 2, 0);
+            segGroup.add(mullion);
+          }
+
+          // Door frame sides
+          if (op.type === 'door') {
+            const jambH = Math.min(op.height, effectiveHeight);
+            const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(0.04, jambH, w.t + 0.02), frameMat);
+            leftJamb.position.set(op.at + 0.02, jambH / 2, 0);
+            const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(0.04, jambH, w.t + 0.02), frameMat);
+            rightJamb.position.set(op.at + op.width - 0.02, jambH / 2, 0);
+            segGroup.add(leftJamb, rightJamb);
+          }
+
+          cursor = op.at + op.width;
+        });
+
+        // Remaining solid wall after last opening
+        if (cursor < length - 0.01) {
+          const remLen = length - cursor;
+          const solid = new THREE.Mesh(new THREE.BoxGeometry(remLen, effectiveHeight, w.t), wallMat);
+          solid.position.set(cursor + remLen / 2, effectiveHeight / 2, 0);
+          solid.castShadow = true;
+          solid.receiveShadow = true;
+          segGroup.add(solid);
+        }
+
+        wallsGroup.add(segGroup);
+      });
+
+      // Rebuild translucent roof slab
+      roofGroup.clear();
+      const roofMat = new THREE.MeshStandardMaterial({
+        color: '#f4f5f7',
+        transparent: true,
+        opacity: 0.45,
+        roughness: 0.9
+      });
+      ROOMS.forEach(r => {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(r.w + 0.1, 0.08, r.d + 0.1), roofMat);
+        slab.position.set(r.x + r.w / 2, effectiveHeight + 0.04, r.z + r.d / 2);
+        roofGroup.add(slab);
+      });
+      roofGroup.visible = state.showRoof;
+    }
+
+    function applyFloorMaterials() {
+      ROOMS.forEach(room => {
+        const mesh = floorMeshes[room.id];
+        const isSelected = state.selectedRoomId === room.id;
+        if (state.materialMode === 'realistic') {
+          mesh.material.map = createFloorTexture(room.floorType, room.colorFloorReal);
+          mesh.material.color.set(isSelected ? '#ffe082' : '#ffffff');
+        } else {
+          mesh.material.map = null;
+          mesh.material.color.set(isSelected ? '#18181b' : room.color2d);
+        }
+        mesh.material.emissive.set(isSelected ? '#f59e0b' : '#000000');
+        mesh.material.emissiveIntensity = isSelected ? 0.25 : 0;
+        mesh.material.needsUpdate = true;
+      });
+    }
+
+    buildWalls();
+    applyFloorMaterials();
+
+    // Camera Presets
+    function resetCamera() {
+      camera.position.set(10.5, 11.5, 12.5);
+      controls.target.set(0, 0.6, 0);
+      controls.update();
+    }
+    function topDownCamera() {
+      camera.position.set(0, 17, 0.1);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+    resetCamera();
+
+    // Raycasting for clicking rooms in 3D
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 6) return; // Ignore orbit drags
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableFloors, false);
+      if (hits.length > 0) {
+        selectRoom(hits[0].object.userData.roomId);
+      } else {
+        selectRoom(null);
+      }
+    });
+
+    // Update 3D floating labels positions
+    const tempV = new THREE.Vector3();
+    function updateLabels3D() {
+      if (!state.showLabels || state.viewMode === '2d') {
+        labels3DContainer.style.display = 'none';
+        return;
+      }
+      labels3DContainer.style.display = 'block';
+      const w = mount3D.clientWidth;
+      const h = mount3D.clientHeight;
+      ROOMS.forEach(room => {
+        const el = labelElements[room.id];
+        tempV.set(room.x + room.w / 2 - CENTER_X, 0.35, room.z + room.d / 2 - CENTER_Z);
+        tempV.project(camera);
+        if (tempV.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.opacity = '1';
+        el.style.left = `${(tempV.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-tempV.y * 0.5 + 0.5) * h}px`;
+        if (state.selectedRoomId === room.id) {
+          el.style.borderColor = '#18181b';
+          el.style.background = '#fffdf0';
+        } else {
+          el.style.borderColor = 'rgba(0,0,0,0.08)';
+          el.style.background = 'rgba(255,255,255,0.88)';
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 4. 2D ARCHITECTURAL FLOOR PLAN (HTML5 Canvas)
+     *************************************************************************/
+    const canvas2d = document.getElementById('canvas-2d');
+    const ctx2d = canvas2d.getContext('2d');
+    let transform2D = { scale: 40, offsetX: 60, offsetY: 80 };
+
+    function render2D() {
+      if (state.viewMode === '3d') return;
+      const container = document.getElementById('container-2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (cw === 0 || ch === 0) return;
+
+      canvas2d.width = cw * dpr;
+      canvas2d.height = ch * dpr;
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Clean blueprint background
+      ctx2d.fillStyle = '#f8f9fa';
+      ctx2d.fillRect(0, 0, cw, ch);
+
+      // Compute fitting transform
+      const worldW = 11.4;
+      const worldH = 11.2;
+      const pad = 60;
+      const scale = Math.min((cw - pad * 2) / worldW, (ch - pad * 2) / worldH);
+      const offsetX = (cw - worldW * scale) / 2 + 0.5 * scale;
+      const offsetY = (ch - worldH * scale) / 2 + 1.5 * scale;
+      transform2D = { scale, offsetX, offsetY };
+
+      const tx = (x) => offsetX + x * scale;
+      const ty = (z) => offsetY + z * scale;
+
+      // Subtle architectural grid
+      ctx2d.strokeStyle = '#e5e7eb';
+      ctx2d.lineWidth = 1;
+      for (let gx = -2; gx <= 12; gx++) {
+        ctx2d.beginPath(); ctx2d.moveTo(tx(gx), 0); ctx2d.lineTo(tx(gx), ch); ctx2d.stroke();
+      }
+      for (let gz = -2; gz <= 11; gz++) {
+        ctx2d.beginPath(); ctx2d.moveTo(0, ty(gz)); ctx2d.lineTo(cw, ty(gz)); ctx2d.stroke();
+      }
+
+      // Draw Balconies
+      BALCONIES.forEach(bal => {
+        ctx2d.save();
+        ctx2d.beginPath();
+        bal.points.forEach((p, idx) => {
+          if (idx === 0) ctx2d.moveTo(tx(p.x), ty(p.z));
+          else ctx2d.lineTo(tx(p.x), ty(p.z));
+        });
+        ctx2d.closePath();
+        ctx2d.fillStyle = '#d1e7dd';
+        ctx2d.fill();
+        ctx2d.strokeStyle = '#2d6a4f';
+        ctx2d.lineWidth = 2;
+        ctx2d.stroke();
+        ctx2d.restore();
+
+        // Balcony label
+        const cx = bal.points.reduce((s, p) => s + p.x, 0) / bal.points.length;
+        const cz = bal.points.reduce((s, p) => s + p.z, 0) / bal.points.length;
+        ctx2d.fillStyle = '#1b4332';
+        ctx2d.font = `600 ${Math.max(9, scale * 0.24)}px Inter, sans-serif`;
+        ctx2d.textAlign = 'center';
+        ctx2d.textBaseline = 'middle';
+        ctx2d.fillText('BALCONE', tx(cx), ty(cz));
+      });
+
+      // Draw Rooms
+      ROOMS.forEach(room => {
+        const isSelected = state.selectedRoomId === room.id;
+        ctx2d.fillStyle = room.color2d;
+        ctx2d.globalAlpha = isSelected ? 0.98 : 0.85;
+        ctx2d.fillRect(tx(room.x), ty(room.z), room.w * scale, room.d * scale);
+        if (room.alcove) {
+          ctx2d.fillRect(tx(room.alcove.x), ty(room.alcove.z), room.alcove.w * scale, room.alcove.d * scale);
+        }
+        ctx2d.globalAlpha = 1;
+
+        if (isSelected) {
+          ctx2d.strokeStyle = '#18181b';
+          ctx2d.lineWidth = 3;
+          ctx2d.strokeRect(tx(room.x), ty(room.z), room.w * scale, room.d * scale);
+        }
+      });
+
+      // Draw Walls, Door Swing Arcs, Window Symbols
+      WALLS.forEach(w => {
+        const dx = w.x2 - w.x1;
+        const dz = w.z2 - w.z1;
+        const len = Math.hypot(dx, dz);
+        const ux = dx / len;
+        const uz = dz / len;
+        const ops = [...(w.openings || [])].sort((a, b) => a.at - b.at);
+        let cursor = 0;
+
+        ctx2d.lineCap = 'square';
+        ops.forEach(op => {
+          // Solid wall before opening
+          if (op.at > cursor + 0.01) {
+            ctx2d.strokeStyle = '#18181b';
+            ctx2d.lineWidth = Math.max(2, w.t * scale);
+            ctx2d.beginPath();
+            ctx2d.moveTo(tx(w.x1 + ux * cursor), ty(w.z1 + uz * cursor));
+            ctx2d.lineTo(tx(w.x1 + ux * op.at), ty(w.z1 + uz * op.at));
+            ctx2d.stroke();
+          }
+
+          const ox1 = w.x1 + ux * op.at;
+          const oz1 = w.z1 + uz * op.at;
+          const ox2 = w.x1 + ux * (op.at + op.width);
+          const oz2 = w.z1 + uz * (op.at + op.width);
+
+          if (op.type === 'window') {
+            ctx2d.strokeStyle = '#ffffff';
+            ctx2d.lineWidth = Math.max(2, w.t * scale);
+            ctx2d.beginPath(); ctx2d.moveTo(tx(ox1), ty(oz1)); ctx2d.lineTo(tx(ox2), ty(oz2)); ctx2d.stroke();
+
+            ctx2d.strokeStyle = '#0284c7';
+            ctx2d.lineWidth = 2;
+            ctx2d.beginPath(); ctx2d.moveTo(tx(ox1), ty(oz1)); ctx2d.lineTo(tx(ox2), ty(oz2)); ctx2d.stroke();
+          } else if (op.type === 'door') {
+            // Door swing arc
+            const ang = Math.atan2(uz, ux);
+            ctx2d.strokeStyle = 'rgba(24,24,27,0.55)';
+            ctx2d.lineWidth = 1.25;
+            ctx2d.beginPath();
+            ctx2d.arc(tx(ox1), ty(oz1), op.width * scale, ang, ang + Math.PI / 2);
+            ctx2d.stroke();
+            // Door leaf
+            ctx2d.beginPath();
+            ctx2d.moveTo(tx(ox1), ty(oz1));
+            ctx2d.lineTo(tx(ox1 + Math.cos(ang + Math.PI / 2) * op.width), ty(oz1 + Math.sin(ang + Math.PI / 2) * op.width));
+            ctx2d.stroke();
+          }
+          cursor = op.at + op.width;
+        });
+
+        if (cursor < len - 0.01) {
+          ctx2d.strokeStyle = '#18181b';
+          ctx2d.lineWidth = Math.max(2, w.t * scale);
+          ctx2d.beginPath();
+          ctx2d.moveTo(tx(w.x1 + ux * cursor), ty(w.z1 + uz * cursor));
+          ctx2d.lineTo(tx(w.x2), ty(w.z2));
+          ctx2d.stroke();
+        }
+      });
+
+      // Room Labels & Dimensions
+      if (state.showLabels) {
+        ROOMS.forEach(room => {
+          const cx = tx(room.x + room.w / 2);
+          const cy = ty(room.z + room.d / 2);
+          ctx2d.textAlign = 'center';
+          ctx2d.textBaseline = 'middle';
+
+          const fontSize = Math.max(9, Math.min(13, scale * 0.28));
+          ctx2d.fillStyle = '#18181b';
+          ctx2d.font = `700 ${fontSize}px Inter, sans-serif`;
+          ctx2d.fillText(room.name.toUpperCase(), cx, cy - fontSize * 0.65);
+
+          ctx2d.fillStyle = 'rgba(24,24,27,0.8)';
+          ctx2d.font = `500 ${Math.max(8, fontSize * 0.78)}px Inter, sans-serif`;
+          ctx2d.fillText(room.dimText, cx, cy + fontSize * 0.35);
+          ctx2d.fillText(`${room.area} m²`, cx, cy + fontSize * 1.25);
+        });
+      }
+    }
+
+    // Click handler on 2D canvas
+    canvas2d.addEventListener('click', (e) => {
+      const rect = canvas2d.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const wx = (px - transform2D.offsetX) / transform2D.scale;
+      const wz = (py - transform2D.offsetY) / transform2D.scale;
+
+      const hit = ROOMS.find(r =>
+        (wx >= r.x && wx <= r.x + r.w && wz >= r.z && wz <= r.z + r.d) ||
+        (r.alcove && wx >= r.alcove.x && wx <= r.alcove.x + r.alcove.w && wz >= r.alcove.z && wz <= r.alcove.z + r.alcove.d)
+      );
+      selectRoom(hit ? hit.id : null);
+    });
+
+    /*************************************************************************
+     * 5. UI CONTROLS & INTERACTION HANDLERS
+     *************************************************************************/
+    function selectRoom(roomId) {
+      state.selectedRoomId = roomId;
+      applyFloorMaterials();
+      render2D();
+
+      const badge = document.getElementById('inspector-badge');
+      const content = document.getElementById('inspector-content');
+      if (!roomId) {
+        badge.style.backgroundColor = '#d4d4d8';
+        content.innerHTML = `<p class="text-xs text-zinc-500 leading-relaxed">Click any room in the <strong>2D Floor Plan</strong> or <strong>3D Model</strong> to highlight it and inspect its exact dimensions and surface area.</p>`;
+        return;
+      }
+      const room = ROOMS.find(r => r.id === roomId);
+      badge.style.backgroundColor = room.color2d;
+      content.innerHTML = `
+        <div class="space-y-1.5">
+          <div>
+            <h3 class="text-sm font-bold text-zinc-900">${room.name}</h3>
+            <p class="text-[11px] text-zinc-500">${room.subtitle}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div class="bg-zinc-100/80 rounded-xl p-2">
+              <div class="text-[9px] uppercase tracking-wider text-zinc-500 font-semibold">Dimensions</div>
+              <div class="text-xs font-semibold text-zinc-900 mt-0.5">${room.dimText}</div>
+            </div>
+            <div class="bg-zinc-100/80 rounded-xl p-2">
+              <div class="text-[9px] uppercase tracking-wider text-zinc-500 font-semibold">Area</div>
+              <div class="text-xs font-semibold text-zinc-900 mt-0.5">${room.area} m²</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-zinc-600 pt-1 leading-snug">${room.notes}</p>
+        </div>`;
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const c2d = document.getElementById('container-2d');
+      const c3d = document.getElementById('container-3d');
+
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.classList.remove('bg-zinc-900', 'text-white', 'shadow-sm');
+        btn.classList.add('text-zinc-600');
+      });
+      const activeBtn = document.getElementById(`btn-mode-${mode}`);
+      activeBtn.classList.add('bg-zinc-900', 'text-white', 'shadow-sm');
+      activeBtn.classList.remove('text-zinc-600');
+
+      if (mode === '3d') {
+        c2d.classList.add('hidden');
+        c2d.classList.remove('w-full', 'w-1/2');
+        c3d.classList.remove('hidden');
+      } else if (mode === '2d') {
+        c3d.classList.add('hidden');
+        c2d.classList.remove('hidden', 'w-1/2');
+        c2d.classList.add('w-full');
+      } else {
+        c2d.classList.remove('hidden', 'w-full');
+        c2d.classList.add('w-1/2');
+        c3d.classList.remove('hidden');
+      }
+      handleResize();
+    }
+
+    function updateWallHeight(val) {
+      state.wallHeight = parseFloat(val);
+      document.getElementById('wall-height-val').textContent = `${state.wallHeight.toFixed(2)} m`;
+      if (!state.cutaway) buildWalls();
+    }
+
+    function toggleCutaway(checked) {
+      state.cutaway = checked;
+      buildWalls();
+    }
+
+    function toggleRoof(checked) {
+      state.showRoof = checked;
+      roofGroup.visible = checked;
+    }
+
+    function toggleLabels(checked) {
+      state.showLabels = checked;
+      render2D();
+      updateLabels3D();
+    }
+
+    function setMaterialMode(mode) {
+      state.materialMode = mode;
+      const bCol = document.getElementById('btn-mat-color');
+      const bReal = document.getElementById('btn-mat-real');
+      if (mode === 'color') {
+        bCol.classList.add('bg-white', 'text-zinc-900', 'shadow-sm');
+        bReal.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm');
+      } else {
+        bReal.classList.add('bg-white', 'text-zinc-900', 'shadow-sm');
+        bCol.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm');
+      }
+      applyFloorMaterials();
+      buildWalls();
+    }
+
+    function toggleSidebar() {
+      state.sidebarOpen = !state.sidebarOpen;
+      const sb = document.getElementById('sidebar');
+      sb.style.transform = state.sidebarOpen ? 'translateX(0)' : 'translateX(120%)';
+    }
+
+    /*************************************************************************
+     * 6. RESIZE & ANIMATION LOOP
+     *************************************************************************/
+    function handleResize() {
+      const w3d = mount3D.clientWidth;
+      const h3d = mount3D.clientHeight;
+      if (w3d > 0 && h3d > 0) {
+        camera.aspect = w3d / h3d;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w3d, h3d);
+      }
+      render2D();
+    }
+    window.addEventListener('resize', handleResize);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      if (state.viewMode !== '2d') {
+        renderer.render(scene, camera);
+        updateLabels3D();
+      }
+    }
+
+    window.onload = function () {
+      handleResize();
+      animate();
+    };
+  </script>
+</body>
+</html>
